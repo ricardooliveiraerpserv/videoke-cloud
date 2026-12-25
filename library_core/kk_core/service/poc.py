@@ -460,7 +460,7 @@ POC_HTML = r"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8">
   </div>
   <div id="fbar"><span id="fbarT"></span><button onclick="clearFilters()">✕ Limpar filtros</button></div>
   <div class="grp" style="justify-content:flex-start;margin-top:8px"><span class="lb">TOM</span>
-    <button class="pill" data-tom="-2">-2</button><button class="pill" data-tom="-1">-1</button>
+    <button class="pill" data-tom="-3">-3</button><button class="pill" data-tom="-2">-2</button><button class="pill" data-tom="-1">-1</button>
     <button class="pill on" data-tom="0">0</button><button class="pill" data-tom="1">+1</button>
     <button class="pill" data-tom="2">+2</button></div>
   <div class="grp" style="justify-content:flex-start"><span class="lb">RITMO</span>
@@ -504,7 +504,7 @@ POC_HTML = r"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8">
     <div class="times"><span id="tcur">0:00</span><span id="tdur">0:00</span></div>
     <input type="range" id="seek" class="seek" min="0" max="1000" value="0">
     <div class="grp"><span class="lb">TOM</span>
-      <button class="pill" data-tom="-2">-2</button><button class="pill" data-tom="-1">-1</button>
+      <button class="pill" data-tom="-3">-3</button><button class="pill" data-tom="-2">-2</button><button class="pill" data-tom="-1">-1</button>
       <button class="pill on" data-tom="0">0</button><button class="pill" data-tom="1">+1</button>
       <button class="pill" data-tom="2">+2</button></div>
     <div class="grp"><span class="lb">RITMO</span>
