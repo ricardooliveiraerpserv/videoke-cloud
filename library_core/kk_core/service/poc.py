@@ -70,6 +70,19 @@ def categories(client) -> dict:
                       for c in cats]}
 
 
+def favorites(client) -> dict:
+    """Favoritas da família (user_id=None — mesma lista p/ todos os aparelhos)."""
+    return {"items": [_light_song(s) for s in client.list_favorites()]}
+
+
+def set_favorite(client, song_id: str, on: bool) -> dict:
+    """Marca/desmarca favorita. Idempotente (add ignora repetida)."""
+    if not song_id or not client.get_song(song_id):
+        return {"ok": False, "error": "música não encontrada"}
+    (client.add_favorite if on else client.remove_favorite)(song_id)
+    return {"ok": True, "id": song_id, "fav": bool(on)}
+
+
 def resolve(client, song_id: str, mode: str) -> dict:
     """Resolve a fonte de reprodução.
 
@@ -150,9 +163,22 @@ def _png_rgba(width: int, height: int, raw_rgba: bytes) -> bytes:
             + chunk(b"IDAT", comp) + chunk(b"IEND", b""))
 
 
+ASSETS = Path(__file__).parent / "assets"
+
+
+def asset_bytes(name: str) -> bytes | None:
+    """Imagens do logo oficial (assets/): logo.png, icon-32/192/512.png."""
+    f = ASSETS / name
+    return f.read_bytes() if f.is_file() else None
+
+
 def icon_png(size: int) -> bytes:
     if size in _ICON_CACHE:
         return _ICON_CACHE[size]
+    real = asset_bytes(f"icon-{size}.png")   # ícone do logo oficial (microfone)
+    if real:
+        _ICON_CACHE[size] = real
+        return real
     S = size
 
     def rr(px, py, x0, y0, x1, y1, rad):
@@ -206,8 +232,8 @@ SW_JS = r"""
 // offline). A mídia (R2) é cache-first COM suporte a Range (o <video> pede faixas
 // de bytes; sem isso o vídeo não toca do cache). O download em si é feito pela
 // página (window.caches), aqui só servimos.
-const SHELL='vk-shell-v2', MEDIA='vk-media-v1';
-const SHELL_ASSETS=['/m','/poc/shifter.js','/manifest.webmanifest','/poc/icon-192.png','/poc/icon-512.png'];
+const SHELL='vk-shell-v3', MEDIA='vk-media-v1';
+const SHELL_ASSETS=['/m','/poc/shifter.js','/manifest.webmanifest','/poc/icon-192.png','/poc/icon-512.png','/poc/logo.png','/poc/icon-32.png'];
 
 self.addEventListener('install', e=>{ e.waitUntil((async()=>{
   const c=await caches.open(SHELL);
@@ -252,7 +278,7 @@ self.addEventListener('fetch', e=>{
   if(/^\/poc\/(catalog|categories|search)/.test(u.pathname)){        // catálogo/busca: network+cache
     e.respondWith((async()=>{ try{ const r=await fetch(req); (await caches.open(SHELL)).put(req,r.clone()); return r; }
       catch(_){ const m=await caches.match(req,{ignoreVary:true}); return m||new Response('{"items":[]}',{headers:{'Content-Type':'application/json'}}); } })()); return; }
-  if(/^\/(poc\/shifter\.js|manifest\.webmanifest|poc\/icon-)/.test(u.pathname)){  // casca: network+cache fallback
+  if(/^\/(poc\/shifter\.js|manifest\.webmanifest|poc\/icon-|poc\/logo)/.test(u.pathname)){  // casca: network+cache fallback
     e.respondWith((async()=>{ try{ const r=await fetch(req); (await caches.open(SHELL)).put(req,r.clone()); return r; }
       catch(_){ return (await caches.match(req))||Response.error(); } })()); return; }
   // resto: rede normal (passthrough)
@@ -330,6 +356,8 @@ POC_HTML = r"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Videokê">
 <link rel="apple-touch-icon" href="/poc/icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/poc/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/poc/icon-192.png">
 <title>Videokê Família Silva</title>
 <style>
  :root{--bg:#0B1120;--card:#161E31;--fg:#E8ECF6;--muted:#9AA6C0;--accent:#8B5CF6;--cyan:#22D3EE;--good:#34D399;--bad:#F87171;--warn:#FBBF24}
@@ -339,6 +367,7 @@ POC_HTML = r"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8">
  #home{padding:14px;max-width:720px;margin:0 auto}
  .brand{display:flex;align-items:center;gap:12px;margin:6px 0 14px}
  .brand .logo{font-size:34px}
+ .brand .limg{height:92px;width:auto;display:block;filter:drop-shadow(0 2px 10px #8B5CF655)}
  .brand .bt{font-size:22px;font-weight:800;line-height:1;background:linear-gradient(100deg,#A78BFA,#22D3EE);-webkit-background-clip:text;background-clip:text;color:transparent}
  .brand .bs{font-size:12px;color:var(--muted);letter-spacing:.16em;text-transform:uppercase;margin-top:3px}
  .chips{display:flex;gap:6px;overflow-x:auto;margin:8px 0 2px;padding-bottom:4px;-webkit-overflow-scrolling:touch}
@@ -352,7 +381,7 @@ POC_HTML = r"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8">
  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
  .mode{display:flex;gap:6px;margin:10px 0}
  .mode button{flex:1} .mode button.on{outline:2px solid var(--cyan)}
- .list{margin-top:10px;max-height:46vh;overflow:auto;border:1px solid #223;border-radius:12px}
+ .list{margin-top:10px;max-height:58vh;overflow:auto;border:1px solid #223;border-radius:12px}
  .it{padding:11px 12px;border-bottom:1px solid #1b2436;display:flex;justify-content:space-between;gap:8px;cursor:pointer}
  .it:active{background:#1b2436} .it small{color:var(--muted);display:block;font-size:12px}
  .it .d{color:var(--cyan);font-size:12px;white-space:nowrap}
@@ -393,12 +422,33 @@ POC_HTML = r"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8">
  .small{font-size:12px;color:var(--muted);text-align:center;margin-top:6px}
  .back{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;z-index:60;background:#0008;border:1px solid #333;border-radius:10px;padding:8px 12px}
  .warn{color:var(--warn)} .good{color:var(--good)} .bad{color:var(--bad)}
+
+ /* MENU LATERAL (☰) — Todas / Favoritas / Estilos / Nova música / Limpar filtros */
+ .brand .mbtn{background:#161E31;border:1px solid #2A3550;border-radius:12px;width:46px;height:46px;padding:0;font-size:22px;color:#E8ECF6;flex:none}
+ #dmask{position:fixed;inset:0;background:#000a;opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}
+ #drawer{position:fixed;top:0;bottom:0;left:0;width:min(84vw,330px);background:#0D1424;border-right:1px solid #223;z-index:41;
+   transform:translateX(-102%);transition:transform .25s ease;display:flex;flex-direction:column;
+   padding:calc(12px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+ body.dopen #drawer{transform:none} body.dopen #dmask{opacity:1;pointer-events:auto}
+ #drawer .dh{display:flex;align-items:center;justify-content:space-between;padding:0 14px 10px;border-bottom:1px solid #1b2436}
+ #drawer .dh b{font-size:18px} #drawer .dh button{background:none;border:0;color:#9AA6C0;font-size:22px;padding:4px 8px}
+ #drawer .dbody{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:8px 0}
+ #drawer .sec{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#6B7794;padding:12px 16px 6px}
+ #drawer .di{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;background:none;border:0;
+   border-radius:0;padding:12px 16px;color:#E8ECF6;font-weight:600;font-size:15px}
+ #drawer .di:active{background:#1b2436} #drawer .di small{color:#6B7794;font-weight:400}
+ #drawer .di.on{background:#1f1a3d;color:#C4B5FD;box-shadow:inset 3px 0 0 var(--accent)}
+ #drawer .di.fav.on{background:#3a2f0b;color:#FFC107;box-shadow:inset 3px 0 0 #FFC107}
+ #drawer .di.clr{color:#F87171}
+ #fbar{display:none;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding:8px 12px;background:#161E31;border-radius:10px;font-size:13px;color:#C4B5FD}
+ #fbar button{background:#3d1a12;color:#F87171;border:0;border-radius:8px;padding:6px 11px;font-size:12px;font-weight:700}
+ .fvb{background:none;border:0;padding:4px 6px;font-size:20px;line-height:1;color:#6B7794}
+ .fvb.on{color:#FFC107}
 </style></head><body>
 
 <div id="home">
-  <div class="brand"><span class="logo">🎤</span><div><div class="bt">Videokê</div><div class="bs">Família Silva</div></div></div>
+  <div class="brand"><button class="mbtn" id="mbtn" onclick="openDrawer()" aria-label="Menu">☰</button><img class="limg" src="/poc/logo.png" alt="Videokê Família Silva"></div>
   <input id="q" placeholder="🔍 Buscar música ou artista…" autocomplete="off">
-  <button id="newbtn" onclick="toggleNew()" style="width:100%;margin:6px 0;padding:10px;background:#162447;color:#A78BFA;border:1px solid #2A3550;border-radius:10px;font-weight:700">➕ Nova música</button>
   <div id="newsong" style="display:none;background:#161E31;border-radius:12px;padding:12px;margin-bottom:8px">
     <input id="nsq" placeholder="Link do YouTube ou: Música - Artista" autocomplete="off" style="width:100%;font-size:15px;padding:10px;border-radius:10px;border:1px solid #2A3550;background:#0D1424;color:#E8ECF6">
     <div style="display:flex;gap:8px;margin-top:8px">
@@ -408,7 +458,7 @@ POC_HTML = r"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8">
     <div id="nsmsg" style="font-size:12px;color:#9AA6C0;min-height:16px;margin-top:6px"></div>
     <div id="nslist"></div>
   </div>
-  <div class="chips" id="chips"></div>
+  <div id="fbar"><span id="fbarT"></span><button onclick="clearFilters()">✕ Limpar filtros</button></div>
   <div class="grp" style="justify-content:flex-start;margin-top:8px"><span class="lb">TOM</span>
     <button class="pill" data-tom="-2">-2</button><button class="pill" data-tom="-1">-1</button>
     <button class="pill on" data-tom="0">0</button><button class="pill" data-tom="1">+1</button>
@@ -423,6 +473,21 @@ POC_HTML = r"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8">
   <div id="log" style="display:none"></div>
   <div class="hint" style="text-align:center;margin-top:12px;opacity:.45;font-size:11px">Videokê Família Silva · v19</div>
 </div>
+
+<div id="dmask" onclick="closeDrawer()"></div>
+<nav id="drawer" aria-label="Menu">
+  <div class="dh"><img src="/poc/logo.png" alt="Videokê" style="height:44px;width:auto"><button onclick="closeDrawer()" aria-label="Fechar">✕</button></div>
+  <div class="dbody">
+    <div class="sec">Biblioteca</div>
+    <button class="di on" data-view="all" onclick="drawerGo('all')"><span>🎵 Todas as músicas</span></button>
+    <button class="di fav" data-view="fav" onclick="drawerGo('fav')"><span>⭐ Favoritas</span><small id="favCount"></small></button>
+    <div class="sec">Estilos</div>
+    <div id="drawerCats"><div class="di" style="color:#6B7794">Carregando…</div></div>
+    <div class="sec">Ações</div>
+    <button class="di" onclick="closeDrawer();toggleNew(true)"><span>➕ Nova música</span></button>
+    <button class="di clr" onclick="closeDrawer();clearFilters()"><span>✕ Limpar filtros</span></button>
+  </div>
+</nav>
 
 <div id="stage">
   <button class="back" onclick="closeStage()">✕ Voltar</button>
@@ -468,32 +533,79 @@ async function rpc(method,params){const r=await fetch('/rpc',{method:'POST',head
 
 // catálogo
 let CURCAT=null;   // categoria selecionada (null = todas)
+let VIEW='all';    // all | fav | cat | search
+let CATNAMES={}, FAVS=new Set(), FAVITEMS=[];
+// ----- menu lateral
+function openDrawer(){ document.body.classList.add('dopen'); }
+function closeDrawer(){ document.body.classList.remove('dopen'); }
+function markDrawer(){
+  $$('#drawer .di[data-view]').forEach(b=>b.classList.toggle('on', b.dataset.view===VIEW));
+  $$('#drawerCats .di').forEach(b=>b.classList.toggle('on', VIEW==='cat' && b.dataset.cat===CURCAT));
+}
+function setFbar(txt){ const f=$('#fbar'); if(!f)return; if(txt){ $('#fbarT').textContent=txt; f.style.display='flex'; } else f.style.display='none'; }
+function drawerGo(v){ closeDrawer(); $('#q').value=''; if(v==='fav') showFavs(); else loadCatalog(); }
+function clearFilters(){ $('#q').value=''; loadCatalog(); }
+(function(){ // arrastar da borda esquerda abre; arrastar p/ a esquerda fecha
+  let x0=null,y0=0,edge=false;
+  document.addEventListener('touchstart',e=>{ if($('#stage').classList.contains('show'))return; const t=e.touches[0]; x0=t.clientX; y0=t.clientY; edge=x0<24; },{passive:true});
+  document.addEventListener('touchend',e=>{ if(x0===null)return; const t=e.changedTouches[0], dx=t.clientX-x0, dy=Math.abs(t.clientY-y0);
+    if(dy<60){ if(edge&&dx>60) openDrawer(); else if(document.body.classList.contains('dopen')&&dx<-60) closeDrawer(); }
+    x0=null; },{passive:true});
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeDrawer(); });
+})();
 async function loadCatalog(){
-  CURCAT=null;
-  $$('#chips button').forEach(b=>b.classList.toggle('on', b.dataset.cat===''));
+  CURCAT=null; VIEW='all'; markDrawer(); setFbar('');
   const r=await fetch('/poc/catalog');const j=await r.json();render(j.items||[], false);setMore(j.next);
 }
 async function loadCategories(){
+  loadFavs();
   try{ const r=await fetch('/poc/categories'); const j=await r.json();
-    const chips=['<button data-cat="" class="on">Todas</button>'].concat(
-      (j.items||[]).map(c=>`<button data-cat="${c.id}">${esc(c.name)}${c.count?` <small>(${c.count})</small>`:''}</button>`));
-    $('#chips').innerHTML=chips.join('');
-    $$('#chips button').forEach(b=>b.onclick=()=>pickCat(b.dataset.cat));
-  }catch(_){}
+    CATNAMES={}; (j.items||[]).forEach(c=>CATNAMES[c.id]=c.name);
+    $('#drawerCats').innerHTML=(j.items||[]).map(c=>`<button class="di" data-cat="${c.id}"><span>${esc(c.name)}</span>${c.count?`<small>${c.count}</small>`:''}</button>`).join('')
+      || '<div class="di" style="color:#6B7794">Sem estilos</div>';
+    $$('#drawerCats .di[data-cat]').forEach(b=>b.onclick=()=>{ closeDrawer(); pickCat(b.dataset.cat); });
+  }catch(_){ $('#drawerCats').innerHTML='<div class="di" style="color:#6B7794">Sem conexão</div>'; }
 }
 async function pickCat(id){
   $('#q').value=''; CURCAT=id||null;
-  $$('#chips button').forEach(b=>b.classList.toggle('on',b.dataset.cat===(id||'')));
   if(!CURCAT){ return loadCatalog(); }
+  VIEW='cat'; markDrawer(); setFbar('🎶 '+(CATNAMES[CURCAT]||'Estilo'));
   const r=await fetch('/poc/catalog?category='+encodeURIComponent(CURCAT)); const j=await r.json(); render(j.items||[], false); setMore(null);
+}
+// ----- favoritas (lista da família, salva na nuvem)
+function favCount(){ const c=$('#favCount'); if(c) c.textContent=FAVS.size?String(FAVS.size):''; }
+async function loadFavs(){
+  try{ const r=await fetch('/poc/favorites'); const j=await r.json(); FAVITEMS=j.items||[]; FAVS=new Set(FAVITEMS.map(s=>s.id)); }catch(_){}
+  favCount(); $$('#list .fvb').forEach(b=>{ const on=FAVS.has(b.dataset.fv); b.classList.toggle('on',on); b.textContent=on?'★':'☆'; });
+  return FAVITEMS;
+}
+function renderFavs(){
+  const q=($('#q').value||'').trim().toLowerCase();
+  const items=q?FAVITEMS.filter(s=>(s.title+' '+s.artist).toLowerCase().includes(q)):FAVITEMS;
+  setFbar('⭐ Favoritas · '+items.length+(q?' (filtrando "'+q+'")':''));
+  render(items,false); setMore(null);
+  if(!items.length) $('#list').innerHTML='<div class="it" style="color:#9AA6C0">'+(q?'Nenhuma favorita com esse nome.':'Nenhuma favorita ainda — toque na ☆ ao lado de uma música.')+'</div>';
+}
+async function showFavs(){ CURCAT=null; VIEW='fav'; markDrawer(); setFbar('⭐ Favoritas…'); await loadFavs(); renderFavs(); }
+async function toggleFav(id,btn){
+  const s=ROWMAP[id]; const on=!FAVS.has(id);
+  if(on){ FAVS.add(id); if(s&&!FAVITEMS.some(x=>x.id===id)) FAVITEMS.unshift(s); } else { FAVS.delete(id); FAVITEMS=FAVITEMS.filter(x=>x.id!==id); }
+  if(btn){ btn.classList.toggle('on',on); btn.textContent=on?'★':'☆'; } favCount();
+  try{ const r=await fetch('/poc/fav',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,on})}); const j=await r.json(); if(!j.ok) throw new Error(j.error||'falhou'); }
+  catch(e){ // desfaz se a nuvem recusou
+    if(on){ FAVS.delete(id); FAVITEMS=FAVITEMS.filter(x=>x.id!==id); } else { FAVS.add(id); if(s) FAVITEMS.unshift(s); }
+    if(btn){ btn.classList.toggle('on',!on); btn.textContent=!on?'★':'☆'; } favCount(); alert('Não deu para salvar a favorita: '+e.message); return; }
+  if(VIEW==='fav'&&!on) renderFavs();
 }
 let ROWMAP={}, NEXT=null, LOADING=false;
 function rowHTML(s){ return `<div class="it" data-id="${s.id}"><div><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></div>`+
-  `<div style="display:flex;align-items:center;gap:8px"><span class="d">${fmt(s.dur)} ${esc(s.fmt)}</span>`+
+  `<div style="display:flex;align-items:center;gap:6px"><span class="d">${fmt(s.dur)} ${esc(s.fmt)}</span>`+
+  `<button class="fvb${FAVS.has(s.id)?' on':''}" data-fv="${s.id}" title="Favorita">${FAVS.has(s.id)?'★':'☆'}</button>`+
   `<button class="dlb" data-dl="${s.id}" title="Baixar p/ cantar offline" style="background:#20304d;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:14px;line-height:1">${offHas(s.id)?'✓':'⬇'}</button></div></div>`; }
 function wireRows(){
   $$('#list .it').forEach(el=>el.onclick=()=>{SEL=ROWMAP[el.dataset.id];$$('#list .it').forEach(e=>e.classList.remove('sel'));el.classList.add('sel');startSinging();});
   $$('#list .dlb').forEach(b=>b.onclick=ev=>{ev.stopPropagation();toggleOffline(ROWMAP[b.dataset.dl],b);});
+  $$('#list .fvb').forEach(b=>b.onclick=ev=>{ev.stopPropagation();toggleFav(b.dataset.fv,b);});
 }
 function render(items, append){
   if(!append) ROWMAP={};
@@ -520,14 +632,15 @@ $('#q').oninput=e=>{
   const q=e.target.value.trim();
   clearTimeout(_qt);
   _qt=setTimeout(async()=>{
+    if(VIEW==='fav'){ return renderFavs(); }   // nas Favoritas a busca filtra só elas
     if(!q){ return CURCAT?pickCat(CURCAT):loadCatalog(); }
-    $$('#chips button').forEach(b=>b.classList.remove('on')); CURCAT=null;
-    try{ const r=await fetch('/poc/search?q='+encodeURIComponent(q)); const j=await r.json(); render(j.items||[], false); setMore(null); }catch(_){}
+    CURCAT=null; VIEW='search'; markDrawer(); setFbar('🔍 "'+q+'"');
+    try{ const r=await fetch('/poc/search?q='+encodeURIComponent(q)); const j=await r.json(); render(j.items||[], false); setMore(null); setFbar('🔍 "'+q+'" · '+(j.items||[]).length); }catch(_){}
   }, 250);
 };
 
 // ----- Nova música (pede p/ o desktop baixar do YouTube e publicar na nuvem)
-function toggleNew(){ const n=$('#newsong'); const show=n.style.display==='none'; n.style.display=show?'block':'none'; if(show) loadReqs(); }
+function toggleNew(force){ const n=$('#newsong'); const show=force===true?true:n.style.display==='none'; n.style.display=show?'block':'none'; if(show){ loadReqs(); n.scrollIntoView({behavior:'smooth',block:'start'}); setTimeout(()=>$('#nsq').focus(),250); } }
 function isUrl(s){ return /youtube\.com|youtu\.be|^https?:\/\//i.test(s); }
 async function submitNew(){
   const v=$('#nsq').value.trim(); if(!v){ $('#nsmsg').textContent='Digite um link ou "Música - Artista".'; return; }

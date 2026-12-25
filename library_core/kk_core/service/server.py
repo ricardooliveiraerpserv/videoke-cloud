@@ -169,6 +169,14 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             return self.wfile.write(body)
+        if path in ("/poc/logo.png", "/poc/icon-32.png"):
+            body = poc.asset_bytes(path.rsplit("/", 1)[1]) or b""
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path in ("/poc/icon-192.png", "/poc/icon-512.png"):
             body = poc.icon_png(192 if "192" in path else 512)
             self.send_response(200)
@@ -191,8 +199,10 @@ class _Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return self.wfile.write(body)
         if path == "/poc/catalog":
-            cat = parse_qs(parsed.query).get("category", [None])[0]
-            return self._json(200, poc.catalog(self.server.client, category=cat))
+            qs = parse_qs(parsed.query)
+            cat = qs.get("category", [None])[0]
+            after = qs.get("after", [None])[0]
+            return self._json(200, poc.catalog(self.server.client, category=cat, after=after))
         if path == "/poc/categories":
             return self._json(200, poc.categories(self.server.client))
         if path == "/poc/search":
@@ -202,6 +212,8 @@ class _Handler(BaseHTTPRequestHandler):
             song_id = unquote(path[len("/poc/resolve/"):])
             mode = (parse_qs(parsed.query).get("mode", ["cold"])[0])
             return self._json(200, poc.resolve(self.server.client, song_id, mode))
+        if path == "/poc/favorites":
+            return self._json(200, poc.favorites(self.server.client))
         if path == "/poc/metrics":
             return self._json(200, {"items": poc.read_metrics()})
         if path == "/proxy":
@@ -296,6 +308,15 @@ class _Handler(BaseHTTPRequestHandler):
                 remaining -= len(chunk)
 
     def do_POST(self) -> None:
+        if self.path.startswith("/poc/fav"):  # ☆/★ do celular (LAN)
+            from . import poc
+            length = int(self.headers.get("Content-Length", 0))
+            try:
+                obj = json.loads(self.rfile.read(length).decode() or "{}")
+                return self._json(200, poc.set_favorite(
+                    self.server.client, str(obj.get("id") or ""), bool(obj.get("on"))))
+            except Exception as exc:  # noqa: BLE001
+                return self._json(400, {"ok": False, "error": str(exc)})
         if self.path.startswith("/poc/metric"):  # POC
             from . import poc
             length = int(self.headers.get("Content-Length", 0))

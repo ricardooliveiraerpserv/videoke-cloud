@@ -65,6 +65,15 @@ def create_app(client=None) -> FastAPI:
         from .poc import SW_JS
         return Response(SW_JS, media_type="application/javascript")
 
+    @app.get("/poc/logo.png")
+    @app.get("/poc/icon-32.png")
+    @app.get("/favicon.ico")
+    def logo_assets(request: Request) -> Response:   # logo oficial + favicon
+        from .poc import asset_bytes
+        name = "logo.png" if request.url.path.endswith("logo.png") else "icon-32.png"
+        return Response(asset_bytes(name) or b"", media_type="image/png",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
     @app.get("/poc/icon-192.png")
     def icon192() -> Response:
         from .poc import icon_png
@@ -94,6 +103,22 @@ def create_app(client=None) -> FastAPI:
     def poc_resolve(song_id: str, mode: str = "") -> dict:   # cloud-aware (hot-cache→Storage)
         from .resolve import resolve_source
         return resolve_source(_client(), song_id)
+
+    @app.get("/poc/favorites")
+    def poc_favorites() -> dict:   # ⭐ favoritas (menu lateral do celular)
+        from .poc import favorites
+        return favorites(_client())
+
+    @app.post("/poc/fav")
+    async def poc_fav(req: Request) -> dict:   # ☆/★ na lista (família, sem token)
+        try:
+            body = await req.json()
+        except Exception:  # noqa: BLE001
+            return {"ok": False, "error": "json inválido"}
+        from starlette.concurrency import run_in_threadpool
+        from .poc import set_favorite
+        return await run_in_threadpool(set_favorite, _client(),
+                                       str(body.get("id") or ""), bool(body.get("on")))
 
     @app.post("/poc/metric")
     async def poc_metric() -> dict:   # no-op na nuvem
