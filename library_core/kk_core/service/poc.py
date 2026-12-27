@@ -947,7 +947,7 @@ $('#pp').onclick=()=>{if(!active)return;if(active.video.paused){active.video.pla
 $('#back10').onclick=()=>{if(active)active.video.currentTime=Math.max(0,active.video.currentTime-10);showCtl();};
 $('#fwd10').onclick=()=>{if(active)active.video.currentTime+=10;showCtl();};
 // TOM anda de MEIO em meio tom (tom = nº de semitons; a tela mostra em tons: 0 · +0,5 · −1 · −1,5…). RITMO de 5 em 5%.
-const TOM_MIN=-6, TOM_MAX=6, RIT_MIN=80, RIT_MAX=120;
+const TOM_MIN=-10, TOM_MAX=10, RIT_MIN=80, RIT_MAX=120;
 function tomLabel(n){ if(!n) return '0'; return (n>0?'+':'−')+String(Math.abs(n)/2).replace('.',','); }
 function syncTomRit(){$$('[data-tomv]').forEach(x=>x.textContent=tomLabel(tom));$$('[data-ritv]').forEach(x=>x.textContent=rit+'%');
   $$('[data-tomd]').forEach(b=>b.disabled=(+b.dataset.tomd<0?tom<=TOM_MIN:tom>=TOM_MAX));$$('[data-ritd]').forEach(b=>b.disabled=(+b.dataset.ritd<0?rit<=RIT_MIN:rit>=RIT_MAX));}
