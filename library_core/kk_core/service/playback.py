@@ -20,7 +20,7 @@ import time
 _STORE: dict[str, dict] = {}
 _LOCK = threading.Lock()
 
-TOM_MIN, TOM_MAX = -5, 5        # semitons (presets da UI vão -2..+2; remoto um pouco mais)
+TOM_MIN, TOM_MAX = -6, 6        # semitons (presets da UI vão -2..+2; remoto um pouco mais)
 RIT_MIN, RIT_MAX = 80, 120      # % de velocidade (presets 90..110)
 
 

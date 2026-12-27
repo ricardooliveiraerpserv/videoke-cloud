@@ -420,6 +420,10 @@ POC_HTML = r"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8">
  .grp .lb{color:var(--muted);font-size:12px;min-width:48px;text-align:right}
  .pill{padding:9px 12px;border-radius:999px;background:#20283c;border:1px solid #2A3550;color:#fff;min-width:44px}
  .pill.on{background:var(--accent);border-color:var(--accent)}
+ /* TOM e RITMO: só − valor + (valor atual no meio) */
+ .pill:disabled{opacity:.35}
+ .pill.stp{min-width:52px;font-size:20px;font-weight:800;line-height:1;padding:8px 12px}
+ .grp .val{min-width:74px;text-align:center;font-size:17px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
  .trans{display:flex;gap:10px;justify-content:center;margin-top:8px}
  .trans button{width:64px;height:64px;border-radius:50%;font-size:22px}
  .small{font-size:12px;color:var(--muted);text-align:center;margin-top:6px}
@@ -463,13 +467,9 @@ POC_HTML = r"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8">
   </div>
   <div id="fbar"><span id="fbarT"></span><button onclick="clearFilters()">✕ Limpar filtros</button></div>
   <div class="grp" style="justify-content:flex-start;margin-top:8px"><span class="lb">TOM</span>
-    <button class="pill" data-tom="-3">-3</button><button class="pill" data-tom="-2">-2</button><button class="pill" data-tom="-1">-1</button>
-    <button class="pill on" data-tom="0">0</button><button class="pill" data-tom="1">+1</button>
-    <button class="pill" data-tom="2">+2</button></div>
+    <button class="pill stp" data-tomd="-1" aria-label="Baixar meio tom">−</button><b class="val" data-tomv>0</b><button class="pill stp" data-tomd="1" aria-label="Subir meio tom">+</button></div>
   <div class="grp" style="justify-content:flex-start"><span class="lb">RITMO</span>
-    <button class="pill" data-rit="90">90</button><button class="pill" data-rit="95">95</button>
-    <button class="pill on" data-rit="100">100</button><button class="pill" data-rit="105">105</button>
-    <button class="pill" data-rit="110">110</button></div>
+    <button class="pill stp" data-ritd="-5" aria-label="Mais devagar">−</button><b class="val" data-ritv>100%</b><button class="pill stp" data-ritd="5" aria-label="Mais rápido">+</button></div>
   <div id="offbar" style="display:none;align-items:center;justify-content:space-between;margin-top:10px;padding:9px 12px;background:#161E31;border-radius:10px;font-size:13px;color:#9AA6C0"></div>
   <div class="list" id="list"></div>
   <div id="more"></div>
@@ -507,13 +507,9 @@ POC_HTML = r"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8">
     <div class="times"><span id="tcur">0:00</span><span id="tdur">0:00</span></div>
     <input type="range" id="seek" class="seek" min="0" max="1000" value="0">
     <div class="grp"><span class="lb">TOM</span>
-      <button class="pill" data-tom="-3">-3</button><button class="pill" data-tom="-2">-2</button><button class="pill" data-tom="-1">-1</button>
-      <button class="pill on" data-tom="0">0</button><button class="pill" data-tom="1">+1</button>
-      <button class="pill" data-tom="2">+2</button></div>
+      <button class="pill stp" data-tomd="-1" aria-label="Baixar meio tom">−</button><b class="val" data-tomv>0</b><button class="pill stp" data-tomd="1" aria-label="Subir meio tom">+</button></div>
     <div class="grp"><span class="lb">RITMO</span>
-      <button class="pill" data-rit="90">90</button><button class="pill" data-rit="95">95</button>
-      <button class="pill on" data-rit="100">100</button><button class="pill" data-rit="105">105</button>
-      <button class="pill" data-rit="110">110</button></div>
+      <button class="pill stp" data-ritd="-5" aria-label="Mais devagar">−</button><b class="val" data-ritv>100%</b><button class="pill stp" data-ritd="5" aria-label="Mais rápido">+</button></div>
     <div class="grp"><span class="lb">VOL</span><input type="range" id="vol" min="0" max="100" value="100" style="flex:1"></div>
     <div class="trans">
       <button class="sec" id="back10">⏪</button>
@@ -950,9 +946,13 @@ $('#vol').oninput=e=>{vol=+e.target.value;applyAudio();};
 $('#pp').onclick=()=>{if(!active)return;if(active.video.paused){active.video.play();$('#pp').textContent='⏸';}else{active.video.pause();$('#pp').textContent='▶';}showCtl();};
 $('#back10').onclick=()=>{if(active)active.video.currentTime=Math.max(0,active.video.currentTime-10);showCtl();};
 $('#fwd10').onclick=()=>{if(active)active.video.currentTime+=10;showCtl();};
-function syncTomRit(){$$('[data-tom]').forEach(x=>x.classList.toggle('on',+x.dataset.tom===tom));$$('[data-rit]').forEach(x=>x.classList.toggle('on',+x.dataset.rit===rit));}
-$$('[data-tom]').forEach(b=>b.onclick=()=>{tom=+b.dataset.tom;syncTomRit();applyAudio();showCtl();});
-$$('[data-rit]').forEach(b=>b.onclick=()=>{rit=+b.dataset.rit;syncTomRit();applyAudio();showCtl();});
+// TOM anda de MEIO em meio tom (tom = nº de semitons; a tela mostra em tons: 0 · +0,5 · −1 · −1,5…). RITMO de 5 em 5%.
+const TOM_MIN=-6, TOM_MAX=6, RIT_MIN=80, RIT_MAX=120;
+function tomLabel(n){ if(!n) return '0'; return (n>0?'+':'−')+String(Math.abs(n)/2).replace('.',','); }
+function syncTomRit(){$$('[data-tomv]').forEach(x=>x.textContent=tomLabel(tom));$$('[data-ritv]').forEach(x=>x.textContent=rit+'%');
+  $$('[data-tomd]').forEach(b=>b.disabled=(+b.dataset.tomd<0?tom<=TOM_MIN:tom>=TOM_MAX));$$('[data-ritd]').forEach(b=>b.disabled=(+b.dataset.ritd<0?rit<=RIT_MIN:rit>=RIT_MAX));}
+$$('[data-tomd]').forEach(b=>b.onclick=()=>{tom=Math.max(TOM_MIN,Math.min(TOM_MAX,tom+(+b.dataset.tomd)));syncTomRit();applyAudio();showCtl();});
+$$('[data-ritd]').forEach(b=>b.onclick=()=>{rit=Math.max(RIT_MIN,Math.min(RIT_MAX,rit+(+b.dataset.ritd)));syncTomRit();applyAudio();showCtl();});
 
 // auto-hide dos controles
 function showCtl(){$('#ctl').classList.remove('hide');clearTimeout(hideTimer);hideTimer=setTimeout(()=>$('#ctl').classList.add('hide'),4000);}

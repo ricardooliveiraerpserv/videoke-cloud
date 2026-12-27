@@ -92,13 +92,13 @@ async function init(){
   tick(); setInterval(tick, 3000);
 }
 function paintPB(st){ if(!st)return; PBTOM=st.tom; PBRIT=st.rit;
-  $('#vtom').textContent=(st.tom>0?'+':'')+st.tom; $('#vrit').textContent=st.rit+'%';
+  $('#vtom').textContent=st.tom?((st.tom>0?'+':'−')+String(Math.abs(st.tom)/2).replace('.',',')):'0'; $('#vrit').textContent=st.rit+'%';
   $('#btpp').textContent=st.paused?'▶':'⏯'; }
 function paintNow(n){ n=n||{};
   $('#nowp').innerHTML = n.title ? ('▶ <b>'+esc(n.title)+'</b>'+(n.singer?(' — 🎤 '+esc(n.singer)):'')+(n.paused?' <span class="muted">(pausado)</span>':''))
                                  : '<span class="muted">Nada tocando.</span>'; }
 async function pb(type,arg){ try{ const d=await jpost('/pb/cmd',{session:SID,token:TOK,type,arg}); if(d&&d.state)paintPB(d.state); }catch(e){} }
-function pbTom(dv){ pb('tom', Math.max(-5,Math.min(5,PBTOM+dv))); }
+function pbTom(dv){ pb('tom', Math.max(-6,Math.min(6,PBTOM+dv))); }
 function pbRit(dv){ pb('rit', Math.max(80,Math.min(120,PBRIT+dv))); }
 async function tick(){
   try{
