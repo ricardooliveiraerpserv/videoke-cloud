@@ -381,8 +381,11 @@ POC_HTML = r"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8">
  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
  .mode{display:flex;gap:6px;margin:10px 0}
  .mode button{flex:1} .mode button.on{outline:2px solid var(--cyan)}
- .list{margin-top:10px;max-height:58vh;overflow:auto;border:1px solid #223;border-radius:12px}
- .it{padding:11px 12px;border-bottom:1px solid #1b2436;display:flex;justify-content:space-between;gap:8px;cursor:pointer}
+ .list{margin-top:10px;max-height:58vh;overflow-y:auto;overflow-x:hidden;border:1px solid #223;border-radius:12px}
+ .it{padding:11px 12px;border-bottom:1px solid #1b2436;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
+ /* título sempre dentro da margem: a coluna do nome encolhe e quebra a linha; a da direita não encolhe */
+ .it > div:first-child{flex:1 1 auto;min-width:0} .it > div:last-child{flex:none}
+ .it b{display:block;overflow-wrap:anywhere} .it small{overflow-wrap:anywhere}
  .it:active{background:#1b2436} .it small{color:var(--muted);display:block;font-size:12px}
  .it .d{color:var(--cyan);font-size:12px;white-space:nowrap}
  .sel{outline:2px solid var(--accent)}
@@ -599,7 +602,7 @@ async function toggleFav(id,btn){
 }
 let ROWMAP={}, NEXT=null, LOADING=false;
 function rowHTML(s){ return `<div class="it" data-id="${s.id}"><div><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></div>`+
-  `<div style="display:flex;align-items:center;gap:6px"><span class="d">${fmt(s.dur)} ${esc(s.fmt)}</span>`+
+  `<div style="display:flex;align-items:center;gap:6px"><span class="d">${fmt(s.dur)}</span>`+
   `<button class="fvb${FAVS.has(s.id)?' on':''}" data-fv="${s.id}" title="Favorita">${FAVS.has(s.id)?'★':'☆'}</button>`+
   `<button class="dlb" data-dl="${s.id}" title="Baixar p/ cantar offline" style="background:#20304d;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:14px;line-height:1">${offHas(s.id)?'✓':'⬇'}</button></div></div>`; }
 function wireRows(){
