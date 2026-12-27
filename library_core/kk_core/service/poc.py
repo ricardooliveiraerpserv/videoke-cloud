@@ -365,7 +365,7 @@ POC_HTML = r"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8">
  body{background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,sans-serif;
    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
  #home{padding:14px;max-width:720px;margin:0 auto}
- .brand{display:flex;align-items:center;gap:12px;margin:6px 0 14px}
+ .brand{display:flex;align-items:center;justify-content:center;gap:12px;margin:6px 0 14px;position:relative}
  .brand .logo{font-size:34px}
  .brand .limg{height:92px;width:auto;display:block;filter:drop-shadow(0 2px 10px #8B5CF655)}
  .brand .bt{font-size:22px;font-weight:800;line-height:1;background:linear-gradient(100deg,#A78BFA,#22D3EE);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -431,7 +431,7 @@ POC_HTML = r"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8">
  .warn{color:var(--warn)} .good{color:var(--good)} .bad{color:var(--bad)}
 
  /* MENU LATERAL (☰) — Todas / Favoritas / Estilos / Nova música / Limpar filtros */
- .brand .mbtn{background:#161E31;border:1px solid #2A3550;border-radius:12px;width:46px;height:46px;padding:0;font-size:22px;color:#E8ECF6;flex:none}
+ .brand .mbtn{position:absolute;left:0;top:50%;transform:translateY(-50%);background:#161E31;border:1px solid #2A3550;border-radius:12px;width:46px;height:46px;padding:0;font-size:22px;color:#E8ECF6;flex:none}
  #dmask{position:fixed;inset:0;background:#000a;opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}
  #drawer{position:fixed;top:0;bottom:0;left:0;width:min(84vw,330px);background:#0D1424;border-right:1px solid #223;z-index:41;
    transform:translateX(-102%);transition:transform .25s ease;display:flex;flex-direction:column;
@@ -466,10 +466,10 @@ POC_HTML = r"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8">
     <div id="nslist"></div>
   </div>
   <div id="fbar"><span id="fbarT"></span><button onclick="clearFilters()">✕ Limpar filtros</button></div>
-  <div class="grp" style="justify-content:flex-start;margin-top:8px"><span class="lb">TOM</span>
-    <button class="pill stp" data-tomd="-1" aria-label="Baixar meio tom">−</button><b class="val" data-tomv>0</b><button class="pill stp" data-tomd="1" aria-label="Subir meio tom">+</button></div>
-  <div class="grp" style="justify-content:flex-start"><span class="lb">RITMO</span>
-    <button class="pill stp" data-ritd="-5" aria-label="Mais devagar">−</button><b class="val" data-ritv>100%</b><button class="pill stp" data-ritd="5" aria-label="Mais rápido">+</button></div>
+  <div class="grp" style="margin-top:8px"><span class="lb">TOM</span>
+    <button class="pill stp" data-tomd="-1" aria-label="Baixar meio tom">−</button><b class="val" data-tomv>0</b><button class="pill stp" data-tomd="1" aria-label="Subir meio tom">+</button><span class="lb" aria-hidden="true"></span></div>
+  <div class="grp"><span class="lb">RITMO</span>
+    <button class="pill stp" data-ritd="-5" aria-label="Mais devagar">−</button><b class="val" data-ritv>100%</b><button class="pill stp" data-ritd="5" aria-label="Mais rápido">+</button><span class="lb" aria-hidden="true"></span></div>
   <div id="offbar" style="display:none;align-items:center;justify-content:space-between;margin-top:10px;padding:9px 12px;background:#161E31;border-radius:10px;font-size:13px;color:#9AA6C0"></div>
   <div class="list" id="list"></div>
   <div id="more"></div>
@@ -507,9 +507,9 @@ POC_HTML = r"""<!doctype html><html lang="pt-br"><head><meta charset="utf-8">
     <div class="times"><span id="tcur">0:00</span><span id="tdur">0:00</span></div>
     <input type="range" id="seek" class="seek" min="0" max="1000" value="0">
     <div class="grp"><span class="lb">TOM</span>
-      <button class="pill stp" data-tomd="-1" aria-label="Baixar meio tom">−</button><b class="val" data-tomv>0</b><button class="pill stp" data-tomd="1" aria-label="Subir meio tom">+</button></div>
+      <button class="pill stp" data-tomd="-1" aria-label="Baixar meio tom">−</button><b class="val" data-tomv>0</b><button class="pill stp" data-tomd="1" aria-label="Subir meio tom">+</button><span class="lb" aria-hidden="true"></span></div>
     <div class="grp"><span class="lb">RITMO</span>
-      <button class="pill stp" data-ritd="-5" aria-label="Mais devagar">−</button><b class="val" data-ritv>100%</b><button class="pill stp" data-ritd="5" aria-label="Mais rápido">+</button></div>
+      <button class="pill stp" data-ritd="-5" aria-label="Mais devagar">−</button><b class="val" data-ritv>100%</b><button class="pill stp" data-ritd="5" aria-label="Mais rápido">+</button><span class="lb" aria-hidden="true"></span></div>
     <div class="grp"><span class="lb">VOL</span><input type="range" id="vol" min="0" max="100" value="100" style="flex:1"></div>
     <div class="trans">
       <button class="sec" id="back10">⏪</button>
